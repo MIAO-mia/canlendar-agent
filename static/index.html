@@ -1,0 +1,1301 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 日程管理助手</title>
+    <style>
+        /* ====== 基础样式 RESET ====== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+        }
+        :root {
+            --primary: #1a73e8;
+            --primary-soft: #e8f0fe;
+            --bg: #f5f5f7;
+            --card-bg: #ffffff;
+            --border: #e0e0e0;
+            --text-main: #202124;
+            --text-sub: #5f6368;
+            --danger: #d93025;
+        }
+        body {
+            height: 100vh;
+            background: radial-gradient(circle at top left, #e8f0fe 0, #f5f5f7 40%, #ffffff 100%);
+            display: grid;
+            grid-template-rows: 64px 1fr;
+            grid-template-columns: minmax(320px, 430px) minmax(0, 1fr);
+            gap: 12px;
+            padding: 12px;
+            color: var(--text-main);
+        }
+
+        /* ====== 顶部导航 ====== */
+        .header {
+            grid-column: 1 / 3;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 20px;
+            border-radius: 16px;
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(16px);
+            box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
+        }
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .logo-circle {
+            width: 32px;
+            height: 32px;
+            border-radius: 999px;
+            background: linear-gradient(135deg, #1a73e8, #34a853);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #fff;
+            font-weight: 700;
+            font-size: 18px;
+        }
+        .header-title {
+            display: flex;
+            flex-direction: column;
+        }
+        .header-title h1 {
+            font-size: 1.2rem;
+            font-weight: 600;
+        }
+        .header-title span {
+            font-size: 0.8rem;
+            color: var(--text-sub);
+        }
+        .header-right {
+            font-size: 0.8rem;
+            color: var(--text-sub);
+        }
+
+        /* ====== Chat 区域 ====== */
+        .chat-container {
+            border-radius: 16px;
+            background: rgba(255, 255, 255, 0.96);
+            box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .chat-header {
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .chat-header-title {
+            display: flex;
+            flex-direction: column;
+        }
+        .chat-header-title span:first-child {
+            font-size: 0.95rem;
+            font-weight: 600;
+        }
+        .chat-header-title span:last-child {
+            font-size: 0.8rem;
+            color: var(--text-sub);
+        }
+        .chat-badges {
+            display: flex;
+            gap: 6px;
+            font-size: 0.7rem;
+        }
+        .badge {
+            padding: 2px 8px;
+            border-radius: 999px;
+            background-color: var(--primary-soft);
+            color: var(--primary);
+            border: 1px solid rgba(26, 115, 232, 0.2);
+        }
+
+        .chat-messages {
+            flex: 1;
+            padding: 12px 14px 10px 14px;
+            overflow-y: auto;
+            background: radial-gradient(circle at top, #f9fbff 0, #ffffff 60%);
+        }
+
+        .chat-message-row {
+            display: flex;
+            margin-bottom: 10px;
+        }
+        .chat-message-row.agent {
+            justify-content: flex-start;
+        }
+        .chat-message-row.user {
+            justify-content: flex-end;
+        }
+        .avatar {
+            width: 28px;
+            height: 28px;
+            border-radius: 999px;
+            background: var(--primary-soft);
+            color: var(--primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 15px;
+            margin-right: 8px;
+        }
+        .chat-message-row.user .avatar {
+            margin-right: 0;
+            margin-left: 8px;
+            background: #1a73e8;
+            color: #ffffff;
+        }
+        .bubble-wrapper {
+            max-width: 78%;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+        .bubble-meta {
+            font-size: 0.7rem;
+            color: var(--text-sub);
+        }
+        .bubble {
+            padding: 8px 12px;
+            border-radius: 16px;
+            font-size: 0.9rem;
+            line-height: 1.5;
+            word-wrap: break-word;
+            white-space: pre-wrap;
+        }
+        .bubble.agent {
+            background-color: #f1f3f4;
+            border-bottom-left-radius: 4px;
+        }
+        .bubble.user {
+            background: linear-gradient(135deg, #1a73e8, #2563eb);
+            color: #ffffff;
+            border-bottom-right-radius: 4px;
+        }
+
+        /* typing indicator */
+        .typing-indicator {
+            display: none;
+            align-items: center;
+            gap: 6px;
+            margin-bottom: 10px;
+            color: var(--text-sub);
+            font-size: 0.85rem;
+        }
+        .typing-dots {
+            display: inline-flex;
+            gap: 3px;
+        }
+        .typing-dots span {
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: var(--text-sub);
+            animation: blink 1.4s infinite both;
+        }
+        .typing-dots span:nth-child(2) {
+            animation-delay: 0.2s;
+        }
+        .typing-dots span:nth-child(3) {
+            animation-delay: 0.4s;
+        }
+        @keyframes blink {
+            0%, 80%, 100% { opacity: 0.3; transform: translateY(0); }
+            40% { opacity: 1; transform: translateY(-2px); }
+        }
+
+        .chat-footer {
+            border-top: 1px solid var(--border);
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            background: #fafafa;
+        }
+        .quick-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .chip {
+            font-size: 0.75rem;
+            padding: 4px 8px;
+            border-radius: 999px;
+            border: 1px solid #e0e0e0;
+            background: #ffffff;
+            cursor: pointer;
+            color: var(--text-sub);
+        }
+        .chip:hover {
+            border-color: var(--primary);
+            color: var(--primary);
+            background: var(--primary-soft);
+        }
+        .chat-input-row {
+            display: flex;
+            align-items: flex-end;
+            gap: 8px;
+        }
+        .chat-input-box {
+            flex: 1;
+            position: relative;
+        }
+        #userInput {
+            width: 100%;
+            min-height: 38px;
+            max-height: 90px;
+            padding: 8px 12px;
+            resize: none;
+            border-radius: 999px;
+            border: 1px solid #dadce0;
+            outline: none;
+            font-size: 0.9rem;
+            line-height: 1.4;
+            background: #ffffff;
+        }
+        #userInput:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 1px rgba(26, 115, 232, 0.12);
+        }
+        .input-hint {
+            position: absolute;
+            right: 12px;
+            bottom: 6px;
+            font-size: 0.7rem;
+            color: var(--text-sub);
+        }
+        .send-btn {
+            padding: 9px 16px;
+            border-radius: 999px;
+            border: none;
+            background: linear-gradient(135deg, #1a73e8, #2563eb);
+            color: #ffffff;
+            cursor: pointer;
+            font-size: 0.9rem;
+            font-weight: 500;
+            box-shadow: 0 8px 18px rgba(37, 99, 235, 0.35);
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .send-btn:disabled {
+            opacity: 0.6;
+            cursor: default;
+            box-shadow: none;
+        }
+
+        /* ====== 日历区域 ====== */
+        .calendar-container {
+            border-radius: 16px;
+            background: rgba(255, 255, 255, 0.96);
+            box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12);
+            padding: 14px 16px 14px 16px;
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+        .calendar-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 8px;
+        }
+        .calendar-nav {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .nav-button {
+            padding: 5px 9px;
+            border-radius: 999px;
+            border: 1px solid var(--border);
+            background: #ffffff;
+            cursor: pointer;
+            font-size: 0.8rem;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .nav-button:hover {
+            border-color: var(--primary);
+            background: var(--primary-soft);
+        }
+        .current-date {
+            font-size: 1rem;
+            font-weight: 600;
+        }
+        .view-buttons {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .view-buttons button {
+            padding: 5px 10px;
+            border-radius: 999px;
+            border: 1px solid var(--border);
+            background: #ffffff;
+            font-size: 0.8rem;
+            cursor: pointer;
+        }
+        .view-buttons button.active {
+            background: var(--primary);
+            color: #ffffff;
+            border-color: var(--primary);
+        }
+
+        .calendar-body {
+            display: grid;
+            grid-template-rows: auto minmax(0, 1fr);
+            gap: 8px;
+            flex: 1;
+            min-height: 0;
+        }
+
+        /* 月历视图 */
+        .month-view {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 4px;
+            border-radius: 12px;
+            padding: 8px;
+            background: #fafbff;
+        }
+        .weekday {
+            text-align: center;
+            font-size: 0.8rem;
+            color: var(--text-sub);
+            padding-bottom: 4px;
+            border-bottom: 1px solid #e0e7ff;
+        }
+        .day-cell {
+            margin-top: 4px;
+            aspect-ratio: 1;
+            min-height: 70px;
+            border-radius: 10px;
+            background: #ffffff;
+            border: 1px solid #edf0ff;
+            padding: 4px;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            cursor: pointer;
+            transition: transform 0.08s ease, box-shadow 0.08s ease, background 0.08s ease;
+        }
+        .day-cell:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 10px rgba(148, 163, 184, 0.32);
+            background: #f6f7ff;
+        }
+        .day-cell.today {
+            border-width: 2px;
+            border-color: var(--primary);
+            background: #e8f0fe;
+        }
+        .day-cell.selected {
+            outline: 2px solid #2563eb;
+            outline-offset: -2px;
+        }
+        .day-cell.other-month {
+            background: #fafafa;
+            color: #bdbdbd;
+        }
+        .day-number-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2px;
+        }
+        .day-number {
+            font-size: 0.85rem;
+            font-weight: 500;
+        }
+        .day-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 999px;
+            background: var(--primary);
+            opacity: 0;
+            transition: opacity 0.15s;
+        }
+        .day-cell.has-events .day-dot {
+            opacity: 1;
+        }
+        .day-events {
+            width: 100%;
+            overflow: hidden;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+        .event-item {
+            font-size: 0.7rem;
+            padding: 2px 4px;
+            border-radius: 4px;
+            color: #ffffff;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .event-item.blue {
+            background: #1a73e8;
+        }
+        .event-item.orange {
+            background-color: #f57c00;
+        }
+        .event-item.green {
+            background-color: #34a853;
+        }
+        .event-item.purple {
+            background-color: #9c27b0;
+        }
+        .event-more {
+            font-size: 0.7rem;
+            color: var(--text-sub);
+            text-align: center;
+            margin-top: 2px;
+        }
+
+        /* 日视图（当天日程区） */
+        .day-view {
+            border-radius: 12px;
+            border: 1px solid #edf0ff;
+            padding: 8px 10px;
+            background: #f9fafb;
+            display: flex;
+            flex-direction: column;
+            min-height: 110px;
+        }
+        .day-view-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 4px;
+        }
+        .day-view-header span:first-child {
+            font-size: 0.9rem;
+            font-weight: 600;
+        }
+        .day-view-header span:last-child {
+            font-size: 0.8rem;
+            color: var(--text-sub);
+        }
+        .day-events-list {
+            flex: 1;
+            margin-top: 4px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .day-event {
+            background: #ffffff;
+            border-radius: 10px;
+            padding: 6px 10px;
+            border-left: 4px solid var(--primary);
+            box-shadow: 0 2px 6px rgba(148, 163, 184, 0.35);
+            font-size: 0.85rem;
+        }
+        .event-time {
+            font-weight: 600;
+            color: var(--primary);
+        }
+        .event-title {
+            margin-top: 2px;
+        }
+        .event-location {
+            margin-top: 2px;
+            font-size: 0.8rem;
+            color: var(--text-sub);
+        }
+        .event-description {
+            margin-top: 2px;
+            font-size: 0.8rem;
+            color: var(--text-sub);
+        }
+        .loading {
+            text-align: center;
+            padding: 12px;
+            color: var(--text-sub);
+            font-size: 0.85rem;
+        }
+        .ai-tag {
+            display: inline-block;
+            margin-top: 6px;
+            padding: 4px 8px;
+            border-radius: 8px;
+            font-size: 0.75rem;
+            font-weight: 500;
+        }
+
+        .ai-tag.fitness {
+            background-color: #e0f3ff;
+            color: #0077cc;
+        }
+
+        .ai-tag.conflict {
+            background-color: #ffe8e6;
+            color: #d93025;
+        }
+
+
+        /* ====== 响应式 ====== */
+        @media (max-width: 900px) {
+            body {
+                grid-template-columns: 1fr;
+                grid-template-rows: auto auto auto;
+                height: auto;
+            }
+            .header {
+                grid-column: 1 / 2;
+            }
+            .chat-container {
+                grid-column: 1 / 2;
+                height: 60vh;
+            }
+            .calendar-container {
+                grid-column: 1 / 2;
+                min-height: 380px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- 顶部导航 -->
+    <header class="header">
+        <div class="header-left">
+            <div class="logo-circle">A</div>
+            <div class="header-title">
+                <h1>AI 日程管理助手</h1>
+                <span>自然语言 → 结构化日程的智能 Agent 演示</span>
+            </div>
+        </div>
+        <div class="header-right" id="headerRight">
+            <span id="headerDate"></span>
+            <span style="margin:0 8px; color:#ccc;">|</span>
+
+            <!-- Language Switch -->
+            <span id="langZh" style="cursor:pointer; font-size:0.85rem; font-weight:500;">中文</span>
+            <span style="margin: 0 4px;">/</span>
+            <span id="langEn" style="cursor:pointer; font-size:0.85rem; font-weight:500;">English</span>
+        </div>
+
+    </header>
+
+    <!-- Chat 区域 -->
+    <section class="chat-container">
+        <div class="chat-header">
+            <div class="chat-header-title">
+                <span>对话区</span>
+                <span>用中文直接描述你的计划，Agent 会帮你生成日程</span>
+            </div>
+            <div class="chat-badges">
+                <div class="badge">NLP 解析</div>
+                <div class="badge">日程生成</div>
+            </div>
+        </div>
+
+        <div class="chat-messages" id="chatMessages">
+            <!-- 初始欢迎语 -->
+        </div>
+
+        <!-- 助手思考中 -->
+        <div class="typing-indicator" id="typingIndicator">
+            <span style="font-size: 0.8rem;">助手正在思考</span>
+            <div class="typing-dots">
+                <span></span><span></span><span></span>
+            </div>
+        </div>
+
+        <div class="chat-footer">
+            <div class="quick-actions">
+                <button class="chip" data-quick="帮我安排一下明天下午三点和张三开会。">明天下午三点和张三开会</button>
+                <button class="chip" data-quick="把下周一到周三晚上七点的时间都留给期末复习。">期末复习时间</button>
+                <button class="chip" data-quick="帮我看看这周有没有空的晚上，可以跑步。">查找空闲时间</button>
+            </div>
+            <div class="chat-input-row">
+                <div class="chat-input-box">
+                    <textarea id="userInput" placeholder="例如：帮我安排明天上午开个项目进度会…" rows="1"></textarea>
+                    <div class="input-hint">Enter 发送 · Shift+Enter 换行</div>
+                </div>
+                <button class="send-btn" id="sendBtn" onclick="sendMessage()">
+                    <span>发送</span> <span>➤</span>
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- 日历 + 日程区域 -->
+    <section class="calendar-container">
+        <div class="calendar-header">
+            <div class="calendar-nav">
+                <button class="nav-button" onclick="changeMonth(-1)">← 上个月</button>
+                <div class="current-date" id="currentDate"></div>
+                <button class="nav-button" onclick="changeMonth(1)">下个月 →</button>
+                <button class="nav-button" onclick="goToday()">回到今天</button>
+            </div>
+            <div class="view-buttons">
+                <button class="active" id="monthViewBtn" onclick="switchView('month')">月视图</button>
+                <button id="dayViewBtn" onclick="switchView('day')">仅看当天日程</button>
+            </div>
+        </div>
+
+        <div class="calendar-body">
+            <!-- 月视图 -->
+            <div class="month-view" id="monthView">
+                <div class="weekday">日</div>
+                <div class="weekday">一</div>
+                <div class="weekday">二</div>
+                <div class="weekday">三</div>
+                <div class="weekday">四</div>
+                <div class="weekday">五</div>
+                <div class="weekday">六</div>
+                <!-- 日期 cell 由 JS 注入 -->
+            </div>
+
+            <!-- 日视图（当天日程） -->
+            <div class="day-view" id="dayView">
+                <div class="day-view-header">
+                    <span id="dayViewTitle">今日安排</span>
+                    <span id="dayViewSubTitle"></span>
+                </div>
+                <div class="day-events-list" id="dayEventsList">
+                    <!-- 日程由 JS 渲染 -->
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <script>
+        // ====== 国际化语言管理 ======
+        let currentLang = localStorage.getItem("lang") || "zh";
+
+        // UI 文案
+        const i18n = {
+            badgeNLP: { zh: "NLP 解析", en: "NLP Parsing" },
+            badgeCalendar: { zh: "日程生成", en: "Schedule Generation" },
+
+            headerTitle: { zh: "AI 日程管理助手", en: "AI Schedule Assistant" },
+            headerSub: { zh: "自然语言 → 结构化日程的智能 Agent 演示", en: "Natural Language → Structured Calendar AI Assistant" },
+
+            chatTitle: { zh: "对话区", en: "Chat Panel" },
+            chatSub: { zh: "用中文直接描述你的计划，Agent 会帮你生成日程", en: "Describe your plan, and the agent will generate schedules." },
+
+            send: { zh: "发送", en: "Send" },
+
+            monthView: { zh: "月视图", en: "Month" },
+            dayView: { zh: "仅看当天日程", en: "Day View" },
+
+            prevMonth: { zh: "← 上个月", en: "← Prev" },
+            nextMonth: { zh: "下个月 →", en: "Next →" },
+            today: { zh: "回到今天", en: "Today" },
+
+            aiThinking: { zh: "助手正在思考", en: "Assistant is thinking" },
+
+            // quick actions
+            quick1: { zh: "明天下午三点和张三开会", en: "Meeting with John at 3 PM tomorrow" },
+            quick2: { zh: "期末复习时间", en: "Exam review time" },
+            quick3: { zh: "查找空闲时间", en: "Find available times" },
+
+            // placeholder
+            inputPlaceholder: {
+                zh: "例如：帮我安排明天上午开个项目进度会…",
+                en: "Example: Schedule a project meeting tomorrow morning…"
+            },
+
+            // 在右侧日视图的无事件提示
+            noEventsToday: {
+                zh: "今天还没有安排，可以在左侧用自然语言创建一个日程。",
+                en: "No events today. You can create one from the chat panel."
+            },
+
+            // 星期
+            weekday: {
+                zh: ["日","一","二","三","四","五","六"],
+                en: ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"]
+            },
+
+            // 欢迎语
+            welcome: {
+                zh:
+        `你好，我是你的日程管理助手。
+
+        你可以用自然语言描述计划，比如：
+        - “帮我安排明天下午三点和张三开会”
+        - “下周一到周五每天晚上七点提醒我复习机器学习”
+
+        我会解析并写入右侧日历，方便你在展示时说明整个 Agent 流程。`,
+                en:
+        `Hello, I'm your schedule assistant.
+
+        You can describe your plans in natural language, for example:
+        - “Schedule a meeting with John at 3 PM tomorrow”
+        - “Remind me to study machine learning every evening next week”
+
+        I'll parse your instructions and write events into the calendar.`
+            },
+
+            // 聊天时间 meta 标签文本
+            metaUser: { zh: "你 · ", en: "You · " },
+            metaAgent: { zh: "助手 · ", en: "AI · " },
+
+            // agent 轻翻译
+            agentMap: {
+                "事件已成功添加": "Event added successfully",
+                "事件已成功修改": "Event modified successfully",
+                "事件已成功删除": "Event deleted successfully",
+                "当前时间范围内没有事件": "No events in this time range",
+                "今天还没有安排": "No events today",
+                "明天没有安排事件": "No events tomorrow",
+                "操作已取消": "Operation cancelled"
+            }
+        };
+
+
+        function applyLanguage() {
+            const t = i18n;
+            
+            // Badges
+            const badges = document.querySelectorAll(".badge");
+            badges[0].textContent = i18n.badgeNLP[currentLang];
+            badges[1].textContent = i18n.badgeCalendar[currentLang];
+
+
+            // Header
+            document.querySelector(".header-title h1").textContent = t.headerTitle[currentLang];
+            document.querySelector(".header-title span").textContent = t.headerSub[currentLang];
+
+            // Chat title
+            document.querySelector(".chat-header-title span:first-child").textContent = t.chatTitle[currentLang];
+            document.querySelector(".chat-header-title span:last-child").textContent = t.chatSub[currentLang];
+
+            // Send button
+            document.querySelector("#sendBtn span").textContent = t.send[currentLang];
+
+            // Quick actions
+            const chips = document.querySelectorAll(".chip");
+            chips[0].textContent = t.quick1[currentLang];
+            chips[1].textContent = t.quick2[currentLang];
+            chips[2].textContent = t.quick3[currentLang];
+
+            // Placeholder
+            document.getElementById("userInput").placeholder = t.inputPlaceholder[currentLang];
+
+            // Nav buttons
+            const nav = document.querySelectorAll(".nav-button");
+            nav[0].textContent = t.prevMonth[currentLang];
+            nav[1].textContent = t.nextMonth[currentLang];
+            nav[2].textContent = t.today[currentLang];
+
+            document.getElementById("monthViewBtn").textContent = t.monthView[currentLang];
+            document.getElementById("dayViewBtn").textContent = t.dayView[currentLang];
+
+            // Typing indicator
+            document.querySelector("#typingIndicator span").textContent = t.aiThinking[currentLang];
+
+            // Weekday headers
+            document.querySelectorAll(".weekday").forEach((el, i) => {
+                el.textContent = t.weekday[currentLang][i];
+            });
+
+            // Re-render date locale
+            initHeaderDate();
+        }
+
+
+        // 切换语言
+        function setLanguage(lang) {
+            currentLang = lang;
+            localStorage.setItem("lang", lang);
+
+            applyLanguage();
+
+            // 🔥 强制刷新月视图（用于顶部月份、星期文字等）
+            renderMonthView();
+
+            // 🔥 强制刷新日视图（用于“今日安排”、星期、无事件提示）
+            renderDayView(selectedDate);
+
+            // 🔥 重新渲染欢迎语（英文切换依赖）
+            const chatMessages = document.getElementById('chatMessages');
+            chatMessages.innerHTML = "";
+            appendMessage('agent', i18n.welcome[currentLang], false);
+        }
+
+
+
+        
+        // ====== 全局状态 ======
+        let currentView = 'month';
+        let currentMonth = new Date();
+        let selectedDate = new Date();
+        let isSending = false;
+
+        window.onload = function () {
+            initHeaderDate();
+            initChatArea();
+            renderMonthView();
+            renderDayView(selectedDate);
+            document.getElementById("langZh").onclick = () => setLanguage("zh");
+            document.getElementById("langEn").onclick = () => setLanguage("en");
+
+            // 初次渲染
+            applyLanguage();
+
+        };
+
+        function initHeaderDate() {
+            const headerDate = document.getElementById('headerDate');
+            const now = new Date();
+
+            const zhWeek = ['周日','周一','周二','周三','周四','周五','周六'];
+            const enWeek = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+
+            if (currentLang === "zh") {
+                headerDate.textContent =
+                    `${now.getFullYear()}年${now.getMonth()+1}月${now.getDate()}日 · ${zhWeek[now.getDay()]}`;
+            } else {
+                headerDate.textContent =
+                    `${now.toLocaleDateString('en-US', { year:'numeric', month:'long', day:'numeric'})} · ${enWeek[now.getDay()]}`;
+            }
+        }
+
+
+        function initChatArea() {
+            const chatMessages = document.getElementById('chatMessages');
+            appendMessage('agent', i18n.welcome[currentLang], false);
+
+
+            const input = document.getElementById('userInput');
+            input.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    sendMessage();
+                }
+            });
+
+            document.querySelectorAll('.chip[data-quick]').forEach(chip => {
+                chip.addEventListener('click', () => {
+                    input.value = chip.getAttribute('data-quick');
+                    input.focus();
+                });
+            });
+        }
+
+        // ====== Chat 相关 ======
+        function appendMessage(role, text, animate = false) {
+            const chatMessages = document.getElementById('chatMessages');
+            const row = document.createElement('div');
+            row.className = `chat-message-row ${role}`;
+
+            const avatar = document.createElement('div');
+            avatar.className = 'avatar';
+            avatar.textContent = role === 'user' ? '我' : 'AI';
+
+            const wrapper = document.createElement('div');
+            wrapper.className = 'bubble-wrapper';
+
+            const meta = document.createElement('div');
+            meta.className = 'bubble-meta';
+            const now = new Date();
+            const timeStr = now.toTimeString().slice(0, 5);
+            meta.textContent = (role === 'user' ? '你 · ' : '助手 · ') + timeStr;
+
+            const bubble = document.createElement('div');
+            bubble.className = `bubble ${role}`;
+
+            wrapper.appendChild(meta);
+            wrapper.appendChild(bubble);
+
+            // 在 AI 回复后追加健身/冲突提示标签
+            if (role === "agent") {
+                const tagHtml = checkSpecialTags(text);
+                if (tagHtml) {
+                    const tagDiv = document.createElement('div');
+                    tagDiv.innerHTML = tagHtml;
+                    wrapper.appendChild(tagDiv);
+                }
+            }
+
+
+            if (role === 'agent') {
+                row.appendChild(avatar);
+                row.appendChild(wrapper);
+            } else {
+                row.appendChild(wrapper);
+                row.appendChild(avatar);
+            }
+
+            chatMessages.appendChild(row);
+            scrollChatBottom();
+
+            if (animate) {
+                typeWriterEffect(bubble, text);
+            } else {
+                bubble.textContent = text;
+                scrollChatBottom();
+            }
+        }
+
+        function checkSpecialTags(text) {
+            const tags = [];
+
+            // 健身计划识别（可自行扩展）
+            const fitnessKeywords = ["健身", "训练", "力量训练", "跑步", "锻炼", "运动", "瑜伽"];
+            if (fitnessKeywords.some(k => text.includes(k))) {
+                tags.push(`<span class="ai-tag fitness">🏋️ 健身计划已识别</span>`);
+            }
+
+            // 冲突检测识别
+            const conflictKeywords = ["冲突", "时间有重叠", "建议调整", "已有安排", "无法安排"];
+            if (conflictKeywords.some(k => text.includes(k))) {
+                tags.push(`<span class="ai-tag conflict">⚠️ 时间冲突提示</span>`);
+            }
+
+            return tags.join("<br>");
+        }
+
+
+        function scrollChatBottom() {
+            const chatMessages = document.getElementById('chatMessages');
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        function showTyping() {
+            const el = document.getElementById('typingIndicator');
+            el.style.display = 'flex';
+            scrollChatBottom();
+        }
+        function hideTyping() {
+            const el = document.getElementById('typingIndicator');
+            el.style.display = 'none';
+        }
+
+        function typeWriterEffect(el, text, speed = 15) {
+            let index = 0;
+            function step() {
+                if (index <= text.length) {
+                    el.textContent = text.slice(0, index);
+                    index++;
+                    scrollChatBottom();
+                    setTimeout(step, speed);
+                }
+            }
+            step();
+        }
+
+        async function sendMessage() {
+            if (isSending) return;
+            const input = document.getElementById('userInput');
+            const btn = document.getElementById('sendBtn');
+            const message = input.value.trim();
+            if (!message) return;
+
+            appendMessage('user', message, false);
+            input.value = '';
+            isSending = true;
+            btn.disabled = true;
+            showTyping();
+
+            try {
+                const response = await fetch('/api/message', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: message, lang: currentLang })
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                const data = await response.json();
+                hideTyping();
+                let agentText = data.response || "（后端未返回 response 字段）";
+
+                if (currentLang === "en") {
+                    // lightweight translation
+                    for (const zh in i18n.agentMap) {
+                        agentText = agentText.replace(zh, i18n.agentMap[zh]);
+                    }
+                }
+
+                appendMessage('agent', agentText, true);
+
+
+                // 刷新当前视图（方便演示：Agent 一旦创建了事件，右侧立刻更新）
+                setTimeout(() => {
+                    if (currentView === 'month') {
+                        renderMonthView();
+                    }
+                    renderDayView(selectedDate);
+                }, 350);
+            } catch (e) {
+                hideTyping();
+                appendMessage('agent', '出错了：' + e.message, false);
+            } finally {
+                isSending = false;
+                btn.disabled = false;
+            }
+        }
+
+        // ====== 日历视图切换 ======
+        function switchView(view) {
+            currentView = view;
+            document.getElementById('monthViewBtn').classList.toggle('active', view === 'month');
+            document.getElementById('dayViewBtn').classList.toggle('active', view === 'day');
+
+            const monthView = document.getElementById('monthView');
+            const dayView = document.getElementById('dayView');
+            monthView.style.display = view === 'month' ? 'grid' : 'none';
+            // 日视图容器始终显示，只是月视图隐藏与否
+            renderDayView(selectedDate);
+        }
+
+        function changeMonth(direction) {
+            currentMonth = new Date(currentMonth.getFullYear(), currentMonth.getMonth() + direction, 1);
+            renderMonthView();
+        }
+
+        function goToday() {
+            currentMonth = new Date();
+            selectedDate = new Date();
+            renderMonthView();
+            renderDayView(selectedDate);
+        }
+
+        // ====== 渲染月视图 ======
+        function renderMonthView() {
+            const year = currentMonth.getFullYear();
+            const month = currentMonth.getMonth();
+            if (currentLang === "zh") {
+                document.getElementById('currentDate').textContent = `${year}年${month + 1}月`;
+            } else {
+                const dateObj = new Date(year, month, 1);
+                document.getElementById('currentDate').textContent =
+                    dateObj.toLocaleDateString('en-US', { year: 'numeric', month: 'long' });
+            }
+
+
+            const monthView = document.getElementById('monthView');
+            // 保留前 7 个星期标题
+            while (monthView.children.length > 7) {
+                monthView.removeChild(monthView.lastChild);
+            }
+
+            const firstDay = new Date(year, month, 1).getDay();
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+            const daysInPrevMonth = new Date(year, month, 0).getDate();
+
+            // 上月补位
+            for (let i = firstDay - 1; i >= 0; i--) {
+                const dayCell = document.createElement('div');
+                dayCell.className = 'day-cell other-month';
+                const day = daysInPrevMonth - i;
+                dayCell.innerHTML = `
+                    <div class="day-number-row">
+                        <div class="day-number">${day}</div>
+                        <div class="day-dot"></div>
+                    </div>
+                    <div class="day-events" id="events-${year}-${month}-${day}"></div>
+                `;
+                monthView.appendChild(dayCell);
+            }
+
+            const today = new Date();
+            const selectedKey = `${selectedDate.getFullYear()}-${selectedDate.getMonth()}-${selectedDate.getDate()}`;
+
+            // 当前月日期
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dayCell = document.createElement('div');
+                dayCell.className = 'day-cell';
+                const key = `${year}-${month}-${day}`;
+
+                dayCell.innerHTML = `
+                    <div class="day-number-row">
+                        <div class="day-number">${day}</div>
+                        <div class="day-dot"></div>
+                    </div>
+                    <div class="day-events" id="events-${year}-${month + 1}-${day}"></div>
+                `;
+
+                if (day === today.getDate() && month === today.getMonth() && year === today.getFullYear()) {
+                    dayCell.classList.add('today');
+                }
+                if (key === selectedKey) {
+                    dayCell.classList.add('selected');
+                }
+
+                dayCell.onclick = () => {
+                    selectedDate = new Date(year, month, day);
+                    renderMonthView();
+                    renderDayView(selectedDate);
+                };
+
+                monthView.appendChild(dayCell);
+                loadDayEventsForMonthView(year, month + 1, day);
+            }
+
+            // 下月补位到 6 行
+            const totalCells = 42;
+            const usedCells = firstDay + daysInMonth;
+            const remainingCells = totalCells - usedCells;
+            for (let day = 1; day <= remainingCells; day++) {
+                const dayCell = document.createElement('div');
+                dayCell.className = 'day-cell other-month';
+                dayCell.innerHTML = `
+                    <div class="day-number-row">
+                        <div class="day-number">${day}</div>
+                        <div class="day-dot"></div>
+                    </div>
+                    <div class="day-events" id="events-${year}-${month + 2}-${day}"></div>
+                `;
+                monthView.appendChild(dayCell);
+            }
+        }
+
+        // 为月视图加载某天事件（简略显示）
+        async function loadDayEventsForMonthView(year, month, day) {
+            const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+            const eventsContainer = document.getElementById(`events-${year}-${month}-${day}`);
+            if (!eventsContainer) return;
+
+            eventsContainer.innerHTML = '';
+            try {
+                const response = await fetch('/api/day-schedule', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ date: dateStr })
+                });
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                const data = await response.json();
+                const events = data.events || [];
+
+                if (events.length === 0) {
+                    const cell = eventsContainer.closest('.day-cell');
+                    cell && cell.classList.remove('has-events');
+                    return;
+                }
+
+                const cell = eventsContainer.closest('.day-cell');
+                cell && cell.classList.add('has-events');
+
+                const colorClasses = ['blue', 'orange', 'green', 'purple'];
+                const toShow = events.slice(0, 2);
+                toShow.forEach((event, index) => {
+                    const el = document.createElement('div');
+                    el.className = `event-item ${colorClasses[index % colorClasses.length]}`;
+                    el.textContent = event.title || '未命名事件';
+                    eventsContainer.appendChild(el);
+                });
+                if (events.length > 2) {
+                    const more = document.createElement('div');
+                    more.className = 'event-more';
+                    more.textContent = `+${events.length - 2}`;
+                    eventsContainer.appendChild(more);
+                }
+            } catch (e) {
+                eventsContainer.innerHTML = '';
+            }
+        }
+
+        // ====== 渲染日视图（当天日程） ======
+        async function renderDayView(date) {
+            const year = date.getFullYear();
+            const month = date.getMonth() + 1;
+            const day = date.getDate();
+
+            const zhWeek = ['周日','周一','周二','周三','周四','周五','周六'];
+            const enWeek = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+
+            const dayViewTitle = document.getElementById('dayViewTitle');
+            const dayViewSub = document.getElementById('dayViewSubTitle');
+            const eventsList = document.getElementById('dayEventsList');
+
+            // 🔥 根据语言切换标题
+            if (currentLang === "zh") {
+                dayViewTitle.textContent = `${year}年${month}月${day}日的日程`;
+                dayViewSub.textContent = zhWeek[date.getDay()];
+            } else {
+                const dateStr = date.toLocaleDateString('en-US', {
+                    year: 'numeric', month: 'long', day: 'numeric'
+                });
+                dayViewTitle.textContent = `Schedule for ${dateStr}`;
+                dayViewSub.textContent = enWeek[date.getDay()];
+            }
+
+            eventsList.innerHTML = 
+                `<div class="loading">${currentLang === "zh" ? "加载中…" : "Loading…"}</div>`;
+
+            const requestDate = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+
+            try {
+                const response = await fetch('/api/day-schedule', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ date: requestDate })
+                });
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                const data = await response.json();
+                const events = data.events || [];
+                eventsList.innerHTML = '';
+
+                // 🔥 无事件 — 支持中英文
+                if (events.length === 0) {
+                    eventsList.innerHTML =
+                        `<div class="loading" style="color:#9ca3af;">
+                            ${currentLang === "zh" 
+                                ? "今天还没有安排，可以在左侧用自然语言创建一个日程。" 
+                                : "No events today. You can create one from the chat panel."
+                            }
+                        </div>`;
+                    return;
+                }
+
+                // 排序
+                events.sort((a, b) => new Date(a.start_time) - new Date(b.start_time));
+
+                // 渲染事件
+                events.forEach(event => {
+                    const start = new Date(event.start_time);
+                    const end = new Date(event.end_time);
+
+                    const timeStr =
+                        `${String(start.getHours()).padStart(2,'0')}:${String(start.getMinutes()).padStart(2,'0')} - ` +
+                        `${String(end.getHours()).padStart(2,'0')}:${String(end.getMinutes()).padStart(2,'0')}`;
+
+                    const el = document.createElement('div');
+                    el.className = 'day-event';
+
+                    el.innerHTML = `
+                        <div class="event-time">${timeStr}</div>
+                        <div class="event-title">${event.title || (currentLang === "zh" ? "未命名事件" : "Untitled event")}</div>
+                        ${event.location ? `<div class="event-location">📍 ${event.location}</div>` : ''}
+                        ${event.description ? `<div class="event-description">${event.description}</div>` : ''}
+                    `;
+                    eventsList.appendChild(el);
+                });
+
+            } catch (e) {
+                eventsList.innerHTML =
+                    `<div class="loading" style="color:var(--danger);">
+                        ${currentLang === "zh" ? "加载失败：" : "Failed to load: "} ${e.message}
+                    </div>`;
+            }
+        }
+
+    </script>
+</body>
+</html>
